@@ -228,9 +228,15 @@ config :ex_blofin,
     demo_url: "https://demo-trading-openapi.blofin.com",
     ws_public_url: "wss://openapi.blofin.com/ws/public",
     ws_private_url: "wss://openapi.blofin.com/ws/private",
-    ws_copy_trading_url: "wss://openapi.blofin.com/ws/copytrading/private"
+    ws_copy_trading_url: "wss://openapi.blofin.com/ws/copytrading/private",
+    timeout: 30_000
   ]
 ```
+
+`timeout` is the per-request receive timeout in milliseconds (default
+30_000). The client retries transient failures up to 3 times with
+exponential backoff, so a dead endpoint can hold a call for roughly
+`4 × timeout` — lower it when your caller runs under a tighter budget.
 
 ### Endpoint path resolution
 
@@ -276,6 +282,25 @@ BloFin uses HMAC-SHA256 signatures with 5 headers:
 - `ACCESS-PASSPHRASE` - API passphrase
 
 Authentication is handled automatically by `ExBlofin.Auth` as a Req plugin.
+
+## Error Handling
+
+Every endpoint funnels its result through `ExBlofin.Client.handle_response/1`,
+so failures arrive in one of these shapes:
+
+| Shape | Meaning |
+|---|---|
+| `{:error, :unauthorized}` | HTTP 401 — bad signature, wrong key, or an unrouted path |
+| `{:error, :forbidden}` | HTTP 403 |
+| `{:error, :not_found}` | HTTP 404 |
+| `{:error, :rate_limited}` | HTTP 429 |
+| `{:error, {:api_error, code_or_status, message}}` | non-`"0"` BloFin app code in a 2xx body, or any other 4xx/5xx |
+| `{:error, {:connection_error, reason}}` | the request never got an answer (DNS, TCP, TLS, timeout) |
+
+App codes are BloFin's string codes (e.g. `"00005"`); HTTP failures carry the
+integer status. Batch and place endpoints also run
+`ExBlofin.Client.check_items/1`, which surfaces a failing item inside a
+top-level `"code" => "0"` response as `{:error, {:api_error, item_code, item_msg}}`.
 
 ## Testing
 
