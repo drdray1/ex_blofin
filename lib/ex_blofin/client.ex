@@ -39,6 +39,27 @@ defmodule ExBlofin.Client do
       config :ex_blofin, api_path_mode: :documented   # or :legacy
 
   Per-client opt-out: `ExBlofin.Client.new(k, s, p, path_fallback: false)`.
+
+  ## Error shapes
+
+  Every endpoint funnels its result through `handle_response/1`, so failures
+  arrive in one of these shapes:
+
+    - `{:error, :unauthorized}` — HTTP 401 (bad signature, wrong key, or an
+      unrouted path).
+    - `{:error, :forbidden}` — HTTP 403.
+    - `{:error, :not_found}` — HTTP 404.
+    - `{:error, :rate_limited}` — HTTP 429.
+    - `{:error, {:api_error, code_or_status, message}}` — a non-"0" BloFin
+      app code inside a 2xx body, or any other 4xx/5xx status. `code` is a
+      BloFin string code (e.g. `"00005"`) for app errors, an integer HTTP
+      status otherwise.
+    - `{:error, {:connection_error, reason}}` — the request never got an
+      answer (DNS, TCP, TLS, receive timeout).
+
+  Batch and place endpoints additionally run `check_items/1`, which turns a
+  failing item inside a top-level `"code" => "0"` response into
+  `{:error, {:api_error, item_code, item_msg}}`.
   """
 
   require Logger
@@ -93,6 +114,7 @@ defmodule ExBlofin.Client do
       [
         base_url: base_url(demo),
         headers: [{"content-type", "application/json"}],
+        receive_timeout: timeout(),
         retry: :transient,
         max_retries: 3,
         retry_delay: fn attempt -> 500 * Integer.pow(2, attempt) end
@@ -285,6 +307,21 @@ defmodule ExBlofin.Client do
     else
       Keyword.get(config, :base_url, "https://openapi.blofin.com")
     end
+  end
+
+  @doc """
+  Returns the receive timeout in milliseconds used for every request.
+
+  Defaults to 30_000. Note the retry ladder multiplies the worst-case wait:
+  with the default `max_retries: 3` a dead endpoint can hold a call for
+  roughly `4 × timeout` before failing. Lower it when a caller sits under a
+  tighter budget:
+
+      config :ex_blofin, :config, timeout: 5_000
+  """
+  @spec timeout() :: non_neg_integer()
+  def timeout do
+    Keyword.get(Application.get_env(:ex_blofin, :config, []), :timeout, 30_000)
   end
 
   @doc """

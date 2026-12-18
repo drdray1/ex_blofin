@@ -41,6 +41,26 @@ defmodule ExBlofin.ClientTest do
     end
   end
 
+  describe "timeout/0" do
+    # Single test on purpose: the config override and the default assertion
+    # would race each other if split across async tests sharing one env key.
+    test "defaults to 30 seconds, and config :ex_blofin, :config, timeout overrides it" do
+      previous = Application.get_env(:ex_blofin, :config, [])
+
+      assert Client.timeout() == 30_000
+      assert Client.new("key", "secret", "pass").options.receive_timeout == 30_000
+
+      Application.put_env(:ex_blofin, :config, Keyword.put(previous, :timeout, 5_000))
+
+      try do
+        assert Client.timeout() == 5_000
+        assert Client.new("key", "secret", "pass").options.receive_timeout == 5_000
+      after
+        Application.put_env(:ex_blofin, :config, previous)
+      end
+    end
+  end
+
   describe "ws_public_url/1" do
     test "returns production public WS URL by default" do
       assert Client.ws_public_url() == "wss://openapi.blofin.com/ws/public"
