@@ -1,0 +1,54 @@
+name: "Factory spec"
+description: "Spec for the dark code factory (implemented and verified without steering)."
+title: "[factory] "
+labels:
+  - factory
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write the spec so it can be implemented and checked **without any questions**. The factory
+        implements and verifies this issue without steering you, so every detail needed to act is
+        expected here: exact behavior, module/function names, request paths and params, and the
+        error shapes that must be handled. Anything unclear will be resolved by the implementer's
+        best guess — be precise, and put edge cases where they matter.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What must this change accomplish? State the exact behavior expected, including affected modules/functions and any request paths/params involved.
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-Goals
+      description: What is explicitly out of scope, so the factory does not enlarge the change?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: "One checkable statement per line: inputs, outputs, error shapes, request paths/params. Each line must be verifiable without asking you anything."
+      placeholder: |-
+        ExBlofin.orders/3 sends POST /api/v1/order with symbol, side, size and price params
+        A valid order response is unwrapped to {:ok, %{order_id: ...}}
+        Insufficient margin returns {:error, :insufficient_margin}
+        A non-2xx BloFin response returns {:error, {:http_status, status}}
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: "Optional: constraints the implementation must respect, e.g. stable public API, no new deps, no network in tests."
+    validations:
+      required: false
+  - type: textarea
+    id: holdout-hint
+    attributes:
+      label: Holdout Hint
+      description: "Optional: edge cases a hidden holdout should cover. Never paste holdout code."
+    validations:
+      required: false
